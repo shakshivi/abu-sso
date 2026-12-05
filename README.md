@@ -44,6 +44,29 @@ curl http://localhost:3001/wallet/me                                          # 
 
 `staff1` and `admin1` must set up an authenticator app (TOTP) at first browser login, which is the FR-04 behaviour. For this reason they cannot use the direct password grant until MFA is set up.
 
+## Day 3: Browser login (mock portal and mock LMS)
+
+Two small web apps log users in through Keycloak using the authorization code flow with PKCE (UC-01).
+
+| App | URL | Keycloak client | Restricted page |
+|---|---|---|---|
+| Student portal (mock) | http://localhost:4000 | `mock-portal` | `/admin` (admin only) |
+| Moodle LMS (mock) | http://localhost:4001 | `mock-lms` | `/gradebook` (staff, admin) |
+
+1. Re-import the realm so the new `mock-lms` client exists:
+   `docker compose up -d --force-recreate keycloak` (wait about a minute)
+2. `npm install`
+3. Two terminals: `npm run dev:portal` and `npm run dev:lms`
+4. Open http://localhost:4000, click **Sign in with ABU-SSO**, log in as `student1` / `ChangeMe123!`
+5. Check: the home page shows your name and role; `/admin` gives 403 for a student
+6. Click **Open Moodle LMS**: you are signed in without typing a password again (single sign-on)
+7. `staff1` / `admin1`: at first login Keycloak asks you to set up an authenticator app (TOTP). Later logins ask for the 6-digit code (FR-04).
+8. **Sign out** ends the Keycloak session and the app's own session.
+
+Known limitation: signing out of one app ends the Keycloak session, but the other app keeps its own local session until it expires (30 minutes). Back-channel logout would fix this and is listed as future work.
+
+Tests: `npm test` (OIDC client, session handling, role checks, XSS escaping, logout).
+
 ## Development-only settings (change before any real use)
 
 Default passwords (`admin/admin`, `ChangeMe123!`), the direct password grant, and Keycloak `start-dev` mode.

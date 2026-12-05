@@ -1,0 +1,15 @@
+{
+  "name": "@abu-sso/mock-portal",
+  "version": "0.1.0",
+  "main": "src/portal.js",
+  "scripts": {
+    "dev:portal": "node --watch src/portal.js",
+    "dev:lms": "node --watch src/lms.js"
+  },
+  "dependencies": {
+    "@abu-sso/oidc": "*",
+    "express": "^4.21.0",
+    "express-session": "^1.18.0",
+    "helmet": "^7.1.0"
+  }
+}
