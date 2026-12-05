@@ -1,0 +1,6 @@
+{
+  "name": "@abu-sso/auth",
+  "version": "0.1.0",
+  "main": "index.js",
+  "dependencies": { "jose": "^5.9.6" }
+}

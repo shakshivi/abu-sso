@@ -1,0 +1,25 @@
+{
+  "name": "abu-sso",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ABU-SSO: Unified single sign-on and digital campus wallet (COEN838)",
+  "workspaces": ["libs/*", "services/*"],
+  "scripts": {
+    "test": "jest --coverage",
+    "dev:wallet": "npm run dev -w services/wallet",
+    "dev:access": "npm run dev -w services/access",
+    "dev:audit": "npm run dev -w services/audit",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testMatch": ["**/tests/**/*.test.js", "**/*.test.js"],
+    "testPathIgnorePatterns": ["/node_modules/"],
+    "collectCoverageFrom": ["libs/**/*.js", "services/**/src/**/*.js", "!**/server.js"]
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0"
+  }
+}
