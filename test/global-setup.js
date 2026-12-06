@@ -22,6 +22,8 @@ module.exports = async () => {
     );
   }
   const root = path.join(__dirname, '..', 'db');
+  // Paths below are built from this repository's own db folder, never from user input.
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
   const run = (file) => client.query(fs.readFileSync(file, 'utf8'));
   await client.query('DROP SCHEMA IF EXISTS core, wallet, access, audit CASCADE');
   await run(path.join(root, 'init.sql'));

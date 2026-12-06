@@ -15,7 +15,9 @@
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",
     "dev:portal": "npm run dev:portal -w services/mock-portal",
-    "dev:lms": "npm run dev:lms -w services/mock-portal"
+    "dev:lms": "npm run dev:lms -w services/mock-portal",
+    "lint": "eslint .",
+    "audit:prod": "npm audit --omit=dev --audit-level=high"
   },
   "jest": {
     "testEnvironment": "node",
@@ -39,8 +41,12 @@
     "testTimeout": 20000
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-plugin-security": "^3.0.1",
+    "globals": "^15.15.0",
     "jest": "^29.7.0",
-    "supertest": "^7.0.0",
-    "pg": "^8.13.0"
+    "pg": "^8.13.0",
+    "supertest": "^7.0.0"
   }
 }

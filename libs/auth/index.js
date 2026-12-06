@@ -29,7 +29,7 @@ function createAuth({ issuer, jwks }) {
         roles: (payload.realm_access && payload.realm_access.roles) || [],
       };
       return next();
-    } catch (err) {
+    } catch {
       // Fail securely: any verification problem is a 401, with no detail leaked.
       return res.status(401).json({ error: 'invalid_token' });
     }

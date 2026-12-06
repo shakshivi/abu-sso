@@ -23,5 +23,6 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      - run: npm run lint
       - run: npm test
       - run: npm audit --omit=dev --audit-level=high

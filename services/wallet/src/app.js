@@ -45,7 +45,6 @@ function createApp({ auth, walletService }) {
     res.status(status(result)).json({ transaction: result.transaction, balance: result.balance });
   }));
 
-  // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     if (err instanceof AppError) return res.status(err.status).json({ error: err.code });
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid_json' });

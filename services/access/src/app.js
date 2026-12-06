@@ -50,7 +50,6 @@ function createApp({ auth, accessService }) {
     res.json({ events: await accessService.listEvents({ limit: req.query.limit, offset: req.query.offset }) });
   }));
 
-  // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     if (err instanceof AppError) return res.status(err.status).json({ error: err.code });
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid_json' });
