@@ -25,6 +25,7 @@ function createAuth({ issuer, jwks }) {
       req.user = {
         id: payload.sub,
         username: payload.preferred_username,
+        name: payload.name,
         roles: (payload.realm_access && payload.realm_access.roles) || [],
       };
       return next();

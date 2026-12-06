@@ -9,8 +9,8 @@ async function makeTestAuth() {
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const auth = createAuth({ issuer: ISSUER, jwks: async () => publicKey });
 
-  async function signToken({ roles = [], issuer = ISSUER, expiresIn = '5m', key = privateKey, sub = 'user-123' } = {}) {
-    return new SignJWT({ preferred_username: 'tester', realm_access: { roles } })
+  async function signToken({ roles = [], issuer = ISSUER, expiresIn = '5m', key = privateKey, sub = 'user-123', name } = {}) {
+    return new SignJWT({ preferred_username: 'tester', name, realm_access: { roles } })
       .setProtectedHeader({ alg: 'RS256' })
       .setSubject(sub)
       .setIssuer(issuer)

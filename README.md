@@ -103,6 +103,51 @@ Design notes: amounts are decimal strings and arithmetic happens in the database
 
 Not in the prototype: PIN or MFA step-up for large payments, and a ledger balance for service providers (payments are recorded against the provider only). State both in your report's assumptions.
 
+## Day 4 (part 2): QR access service (UC-03)
+
+Signed 60-second QR identities, gate verification, and revocation (FR-09, FR-10, FR-11).
+
+Update steps (once):
+
+```bash
+docker compose exec -T postgres psql -U abusso -d abusso < db/migrations/003_access.sql
+docker compose exec -T postgres psql -U abusso -d abusso < db/seed.sql
+docker compose up -d --force-recreate keycloak     # loads the new "verifier" role and the gate1 sample user
+```
+
+Run it: `npm run dev:access` (port 3002).
+
+| Method and path | Who | Purpose |
+|---|---|---|
+| POST `/access/qr-token` | student, staff | Signed QR token (valid 60 s) and the QR image as SVG |
+| POST `/access/verify` | verifier (gate1) | Body `{"token":"...","locationId":1}`. Returns granted or denied, and records the scan |
+| GET `/access/locations` | any signed-in user | Hostels and library gates |
+| POST `/access/entitlements` | admin | Body `{"userId":"...","locationId":1,"validUntil":"2027-06-30"}` |
+| POST `/access/credentials/:userId/revoke` | admin | Revoke a digital ID immediately |
+| GET `/access/events` | admin | Recent scans, granted and denied |
+
+How a token is checked: Ed25519 signature, then expiry, then the credential's status (revoked or suspended is denied), then the student's entitlement for that gate, then single use. A token can be used only once, so a screenshot cannot be replayed. Denied scans are recorded too, and a denial never reveals the student's name.
+
+Quick demo with curl (admin actions are covered by the automated tests; here the entitlement is added with SQL because `admin1` needs an authenticator app):
+
+```bash
+TOKURL=http://localhost:8080/realms/abu-sso/protocol/openid-connect/token
+S=$(curl -s -X POST $TOKURL -d grant_type=password -d client_id=mock-portal -d username=student1 -d password='ChangeMe123!' | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
+G=$(curl -s -X POST $TOKURL -d grant_type=password -d client_id=mock-portal -d username=gate1 -d password='ChangeMe123!' | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
+SID=$(curl -s -H "Authorization: Bearer $S" http://localhost:3002/access/me | sed -E 's/.*"id":"([^"]+)".*/\1/')
+curl -s -H "Authorization: Bearer $S" http://localhost:3002/access/locations      # note the Hostel A location_id
+docker compose exec postgres psql -U abusso -d abusso -c "INSERT INTO access.entitlements (user_id, location_id) SELECT '$SID', location_id FROM access.access_locations WHERE name='Hostel A' ON CONFLICT DO NOTHING"
+QR=$(curl -s -X POST -H "Authorization: Bearer $S" http://localhost:3002/access/qr-token | sed -E 's/.*"token":"([^"]+)".*/\1/')
+curl -s -X POST -H "Authorization: Bearer $G" -H "Content-Type: application/json" -d "{\"token\":\"$QR\",\"locationId\":1}" http://localhost:3002/access/verify   # granted
+curl -s -X POST -H "Authorization: Bearer $G" -H "Content-Type: application/json" -d "{\"token\":\"$QR\",\"locationId\":1}" http://localhost:3002/access/verify   # denied: token_already_used
+```
+
+Replace `"locationId":1` with the Hostel A id if it differs. Run the commands soon after getting `$S` and `$G`, because tokens last 5 minutes and the QR token only 60 seconds.
+
+Signing keys: set `QR_PRIVATE_KEY_PEM` and `QR_PUBLIC_KEY_PEM` for a stable key pair. Without them the service creates a temporary pair at startup (fine for development; QR codes issued before a restart stop working).
+
+Not in the prototype: a student photo on the gate screen (the name is shown), and offline gate verification with a cached revocation list (design only).
+
 ## Development-only settings (change before any real use)
 
 Default passwords (`admin/admin`, `ChangeMe123!`), the direct password grant, and Keycloak `start-dev` mode.

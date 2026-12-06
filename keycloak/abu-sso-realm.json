@@ -24,6 +24,10 @@
       {
         "name": "admin",
         "description": "System administrator"
+      },
+      {
+        "name": "verifier",
+        "description": "Gate operator who scans QR identities"
       }
     ]
   },
@@ -124,6 +128,24 @@
       ],
       "realmRoles": [
         "admin"
+      ]
+    },
+    {
+      "username": "gate1",
+      "email": "gate1@example.edu",
+      "firstName": "Sample",
+      "lastName": "Gate",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "ChangeMe123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "verifier"
       ]
     }
   ]

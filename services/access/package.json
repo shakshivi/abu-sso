@@ -10,6 +10,8 @@
     "@abu-sso/auth": "*",
     "express": "^4.21.0",
     "express-rate-limit": "^7.4.0",
-    "helmet": "^7.1.0"
+    "helmet": "^7.1.0",
+    "pg": "^8.13.0",
+    "qrcode": "^1.5.4"
   }
 }
