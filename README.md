@@ -67,6 +67,42 @@ Known limitation: signing out of one app ends the Keycloak session, but the othe
 
 Tests: `npm test` (OIDC client, session handling, role checks, XSS escaping, logout).
 
+## Day 4: Wallet service (UC-02)
+
+Balance, simulated top-up, payment and history, stored in PostgreSQL (schema `wallet`).
+
+One-time database setup (the test database is wiped and rebuilt on every `npm test`, so it must be separate):
+
+```bash
+docker compose exec postgres psql -U abusso -d abusso -c "CREATE DATABASE abusso_test"
+docker compose exec -T postgres psql -U abusso -d abusso < db/migrations/002_wallet_outbox.sql
+docker compose exec -T postgres psql -U abusso -d abusso < db/seed.sql
+```
+
+Run it: `npm run dev:wallet`. Endpoints (student or staff token required; administrators get 403):
+
+| Method and path | Purpose |
+|---|---|
+| GET `/wallet/balance` | Current balance and status |
+| GET `/wallet/providers` | Campus services you can pay |
+| GET `/wallet/transactions?limit=20&offset=0` | Your history, newest first |
+| POST `/wallet/topups` | Body `{"amount":"2000"}`, header `Idempotency-Key` |
+| POST `/wallet/payments` | Body `{"providerId":"...","amount":"150.50"}`, header `Idempotency-Key` |
+
+Try it (get `$TOKEN` as in the login section, as `student1`):
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3001/wallet/balance
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -H "Idempotency-Key: topup-demo-0001" -d '{"amount":"2000"}' http://localhost:3001/wallet/topups
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -H "Idempotency-Key: pay-demo-0001" -d '{"providerId":"11111111-1111-4111-8111-111111111111","amount":"150.50"}' http://localhost:3001/wallet/payments
+```
+
+Repeat the same top-up command: you get 200 and the same transaction instead of a second credit (idempotency).
+
+Design notes: amounts are decimal strings and arithmetic happens in the database (no floating point); a payment is one atomic statement that cannot take the balance below zero even with simultaneous requests; every change also writes an audit event to `wallet.outbox` in the same transaction (the relay to the message queue is a later step).
+
+Not in the prototype: PIN or MFA step-up for large payments, and a ledger balance for service providers (payments are recorded against the provider only). State both in your report's assumptions.
+
 ## Development-only settings (change before any real use)
 
 Default passwords (`admin/admin`, `ChangeMe123!`), the direct password grant, and Keycloak `start-dev` mode.

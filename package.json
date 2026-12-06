@@ -34,10 +34,13 @@
       "!**/portal.js",
       "!**/lms.js",
       "!**/testing.js"
-    ]
+    ],
+    "globalSetup": "<rootDir>/test/global-setup.js",
+    "testTimeout": 20000
   },
   "devDependencies": {
     "jest": "^29.7.0",
-    "supertest": "^7.0.0"
+    "supertest": "^7.0.0",
+    "pg": "^8.13.0"
   }
 }
