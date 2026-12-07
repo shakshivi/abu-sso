@@ -17,7 +17,9 @@
     "dev:portal": "npm run dev:portal -w services/mock-portal",
     "dev:lms": "npm run dev:lms -w services/mock-portal",
     "lint": "eslint .",
-    "audit:prod": "npm audit --omit=dev --audit-level=high"
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "dev:gate": "npm run dev:gate -w services/mock-portal",
+    "dev:all": "concurrently -k -n wallet,access,audit,portal,lms,gate -c blue,magenta,cyan,green,yellow,red \"npm run dev:wallet\" \"npm run dev:access\" \"npm run dev:audit\" \"npm run dev:portal\" \"npm run dev:lms\" \"npm run dev:gate\""
   },
   "jest": {
     "testEnvironment": "node",
@@ -42,6 +44,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "concurrently": "^10.1.0",
     "eslint": "^9.39.5",
     "eslint-plugin-security": "^3.0.1",
     "globals": "^15.15.0",

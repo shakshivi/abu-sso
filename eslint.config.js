@@ -14,6 +14,10 @@ module.exports = [
     rules: { 'no-unused-vars': ['error', { argsIgnorePattern: '^_|^next$' }] },
   },
   {
+    files: ['services/mock-portal/public/**/*.js'],
+    languageOptions: { sourceType: 'script', globals: { ...globals.browser } },
+  },
+  {
     files: ['**/*.test.js', '**/tests/**', 'test/**'],
     languageOptions: { globals: { ...globals.node, ...globals.jest } },
   },

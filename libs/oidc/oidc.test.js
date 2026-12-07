@@ -17,7 +17,7 @@ async function makeTokens({ nonce, aud = CLIENT, iss = ISSUER, roles = ['student
     new SignJWT(claims).setProtectedHeader({ alg: 'RS256' }).setSubject('user-1').setIssuer(iss).setIssuedAt().setExpirationTime('5m');
   const id_token = await base({ nonce, preferred_username: 'student1', name: 'Sample Student' }).setAudience(aud).sign(key);
   const access_token = await base({ realm_access: { roles } }).sign(key);
-  return { id_token, access_token };
+  return { id_token, access_token, refresh_token: 'refresh-1', expires_in: 300 };
 }
 
 function build(fetchImpl) {
@@ -72,6 +72,16 @@ describe('handleCallback', () => {
     expect(user).toMatchObject({ id: 'user-1', username: 'student1', name: 'Sample Student', roles: ['student'] });
     expect(typeof user.idToken).toBe('string');
     expect(session.oidc).toBeUndefined();
+  });
+
+  test('returns the tokens so a server-side session can call APIs for the user', async () => {
+    const { client, session } = await happyPath();
+    const before = Date.now();
+    const user = await client.handleCallback(session, { code: 'abc', state: session.oidc.state });
+    expect(user.tokens.refreshToken).toBe('refresh-1');
+    expect(typeof user.tokens.accessToken).toBe('string');
+    expect(user.tokens.expiresAt).toBeGreaterThanOrEqual(before + 299_000);
+    expect(user.tokens.expiresAt).toBeLessThanOrEqual(Date.now() + 301_000);
   });
 
   test('sends the PKCE verifier that matches the earlier challenge', async () => {
@@ -144,5 +154,39 @@ describe('buildLogoutUrl', () => {
     expect(url.pathname).toBe('/realms/abu-sso/protocol/openid-connect/logout');
     expect(url.searchParams.get('client_id')).toBe(CLIENT);
     expect(url.searchParams.get('post_logout_redirect_uri')).toBe('http://localhost:4000/');
+  });
+});
+
+describe('refresh', () => {
+  test('exchanges a refresh token for new tokens', async () => {
+    let sent;
+    const client = build(async (url, init) => {
+      sent = { url, body: new URLSearchParams(init.body) };
+      return { ok: true, json: async () => ({ access_token: 'new-access', refresh_token: 'refresh-2', expires_in: 300 }) };
+    });
+    const t = await client.refresh('refresh-1');
+    expect(sent.url).toBe(`${ISSUER}/protocol/openid-connect/token`);
+    expect(sent.body.get('grant_type')).toBe('refresh_token');
+    expect(sent.body.get('refresh_token')).toBe('refresh-1');
+    expect(sent.body.get('client_id')).toBe(CLIENT);
+    expect(t).toMatchObject({ accessToken: 'new-access', refreshToken: 'refresh-2' });
+    expect(t.expiresAt).toBeGreaterThan(Date.now() + 290_000);
+  });
+
+  test('keeps the old refresh token if the server does not send a new one', async () => {
+    const client = build(async () => ({ ok: true, json: async () => ({ access_token: 'a', expires_in: 300 }) }));
+    expect((await client.refresh('refresh-1')).refreshToken).toBe('refresh-1');
+  });
+
+  test('fails when the server refuses or sends no access token', async () => {
+    await expect(build(async () => ({ ok: false, json: async () => ({}) })).refresh('x')).rejects.toThrow('refresh_failed');
+    await expect(build(async () => ({ ok: true, json: async () => ({}) })).refresh('x')).rejects.toThrow('refresh_failed');
+    await expect(build(async () => { throw new Error('network'); }).refresh('x')).rejects.toThrow('refresh_failed');
+  });
+
+  test('refuses an empty refresh token without calling the server', async () => {
+    const fetchImpl = jest.fn();
+    await expect(build(fetchImpl).refresh('')).rejects.toThrow('refresh_failed');
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

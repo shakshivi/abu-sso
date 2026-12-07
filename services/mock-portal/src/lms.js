@@ -6,7 +6,8 @@ start({
   clientId: 'mock-lms',
   config: {
     title: 'Moodle LMS (mock)',
-    peer: { name: 'Student Portal (mock)', url: 'http://localhost:4000' },
+    nav: [{ href: '/', label: 'Home' }, { href: '/gradebook', label: 'Gradebook', roles: ['staff', 'admin'] }],
+    peer: { name: 'Portal (mock)', url: 'http://localhost:4000' },
     restricted: { path: '/gradebook', title: 'Gradebook', roles: ['staff', 'admin'] },
   },
 });

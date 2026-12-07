@@ -31,4 +31,17 @@ module.exports = async () => {
   for (const m of migrations) await run(path.join(root, 'migrations', m));
   await run(path.join(root, 'seed.sql'));
   await client.end();
+
+  // RabbitMQ integration tests run only when a broker is reachable (they are skipped, visibly, otherwise).
+  if (!process.env.RABBITMQ_URL) {
+    const candidate = 'amqp://guest:guest@localhost:5672';
+    try {
+      const amqp = require('amqplib');
+      const conn = await Promise.race([amqp.connect(candidate), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 2000))]);
+      await conn.close();
+      process.env.RABBITMQ_URL = candidate;
+    } catch {
+      /* no broker: integration tests will be skipped */
+    }
+  }
 };

@@ -4,7 +4,8 @@
   "main": "src/portal.js",
   "scripts": {
     "dev:portal": "node --watch src/portal.js",
-    "dev:lms": "node --watch src/lms.js"
+    "dev:lms": "node --watch src/lms.js",
+    "dev:gate": "node --watch src/gate.js"
   },
   "dependencies": {
     "@abu-sso/oidc": "*",

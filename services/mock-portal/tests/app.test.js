@@ -63,7 +63,6 @@ describe('login flow', () => {
   });
 
   test('a failed callback shows an error and does not log the user in', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
     const { agent } = build({ fail: true });
     const res = await agent.get('/callback?code=x&state=bad');
     expect(res.status).toBe(400);
@@ -114,15 +113,33 @@ describe('role-based access to the restricted page', () => {
 });
 
 describe('logout', () => {
+  const tokenFrom = async (agent) => ((await agent.get('/')).text.match(/name="_csrf" value="([a-f0-9]+)"/) || [])[1];
+
   test('POST /logout ends the local session and redirects to the IdP logout', async () => {
     const { agent, oidc } = build({ user: student });
     await agent.get('/callback?code=x&state=s1');
-    const res = await agent.post('/logout');
+    const res = await agent.post('/logout').type('form').send({ _csrf: await tokenFrom(agent) });
     expect(res.status).toBe(302);
     expect(res.headers.location).toBe('http://idp.test/logout');
     expect(oidc.buildLogoutUrl).toHaveBeenCalledWith('idt');
     const home = await agent.get('/');
     expect(home.text).toContain('href="/login"');
+  });
+
+  test('POST /logout without the CSRF token is blocked and does not log the user out', async () => {
+    const { agent } = build({ user: student });
+    await agent.get('/callback?code=x&state=s1');
+    const res = await agent.post('/logout');
+    expect(res.status).toBe(403);
+    expect((await agent.get('/')).text).toContain('Sample Student');
+  });
+
+  test('POST /logout with a wrong CSRF token is blocked', async () => {
+    const { agent } = build({ user: student });
+    await agent.get('/callback?code=x&state=s1');
+    await tokenFrom(agent);
+    const res = await agent.post('/logout').type('form').send({ _csrf: 'deadbeef' });
+    expect(res.status).toBe(403);
   });
 
   test('GET /logout is not allowed (prevents logout by link or image)', async () => {

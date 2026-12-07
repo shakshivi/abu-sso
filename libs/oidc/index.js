@@ -8,6 +8,10 @@ const b64url = (buf) => buf.toString('base64url');
  * Browser login using the OpenID Connect authorization code flow with PKCE (UC-01).
  * Tokens are verified locally against the identity provider's public keys and are never stored in the session.
  */
+function toTokenSet(t) {
+  return { accessToken: t.access_token, refreshToken: t.refresh_token, expiresAt: Date.now() + (Number(t.expires_in) || 300) * 1000 };
+}
+
 function createOidcClient({ issuer, clientId, redirectUri, postLogoutRedirectUri, jwks, fetchImpl = fetch }) {
   if (!issuer || !clientId || !redirectUri) throw new Error('issuer, clientId and redirectUri are required');
   const base = `${issuer}/protocol/openid-connect`;
@@ -69,7 +73,28 @@ function createOidcClient({ issuer, clientId, redirectUri, postLogoutRedirectUri
       roles: (accessToken.realm_access && accessToken.realm_access.roles) || [],
       // Kept only so logout can tell the IdP which session to end (id_token_hint).
       idToken: tokens.id_token,
+      // For a server-side session that calls APIs on the user's behalf. Never sent to the browser.
+      tokens: toTokenSet(tokens),
     };
+  }
+
+  /** Gets a new access token without asking the user to sign in again. */
+  async function refresh(refreshToken) {
+    if (typeof refreshToken !== 'string' || refreshToken.length === 0) throw new Error('refresh_failed');
+    let tokens;
+    try {
+      const res = await fetchImpl(`${base}/token`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: clientId }),
+      });
+      if (!res.ok) throw new Error('refused');
+      tokens = await res.json();
+    } catch {
+      throw new Error('refresh_failed');
+    }
+    if (!tokens || typeof tokens.access_token !== 'string') throw new Error('refresh_failed');
+    return toTokenSet({ ...tokens, refresh_token: tokens.refresh_token || refreshToken });
   }
 
   function buildLogoutUrl(idTokenHint) {
@@ -80,7 +105,7 @@ function createOidcClient({ issuer, clientId, redirectUri, postLogoutRedirectUri
     return `${base}/logout?${params}`;
   }
 
-  return { buildLoginRedirect, handleCallback, buildLogoutUrl };
+  return { buildLoginRedirect, handleCallback, refresh, buildLogoutUrl };
 }
 
 module.exports = { createOidcClient };

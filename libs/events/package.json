@@ -1,0 +1,6 @@
+{
+  "name": "@abu-sso/events",
+  "version": "0.1.0",
+  "main": "index.js",
+  "dependencies": { "amqplib": "^2.4.3" }
+}

@@ -148,6 +148,55 @@ Signing keys: set `QR_PRIVATE_KEY_PEM` and `QR_PUBLIC_KEY_PEM` for a stable key 
 
 Not in the prototype: a student photo on the gate screen (the name is shown), and offline gate verification with a cached revocation list (design only).
 
+## Day 5: Demo apps, audit pipeline, and running everything
+
+### Start everything
+
+```bash
+docker compose up -d      # Postgres, Keycloak, RabbitMQ (wait about a minute for Keycloak)
+npm install
+npm run dev:all           # wallet, access, audit, portal, LMS and gate in one terminal
+```
+
+`npm run dev:all` shows each app's output in its own colour and stops them all together with Ctrl+C.
+
+| App | URL | Sign in as | What it is |
+|---|---|---|---|
+| Student portal | http://localhost:4000 | student1, staff1, admin1 | Wallet, digital ID, admin console |
+| Moodle LMS (mock) | http://localhost:4001 | any | Second app for single sign-on |
+| Gate scanner (mock) | http://localhost:4002 | gate1 | Checks QR codes |
+| Wallet / access / audit APIs | 3001 / 3002 / 3003 | tokens | The services behind the pages |
+
+### One-time update steps
+
+```bash
+docker compose exec -T postgres psql -U abusso -d abusso < db/migrations/004_audit_append_only.sql
+docker compose up -d --force-recreate keycloak     # adds the mock-gate client
+```
+
+### Demo walkthrough (about 5 minutes)
+
+Use a normal window for one user and a private window for another, because Keycloak keeps one sign-in per browser.
+
+1. **Student:** open http://localhost:4000, sign in as `student1` / `ChangeMe123!`, open **My digital ID**. Copy the **user id** shown there.
+2. **Administrator** (private window): sign in as `admin1` (first time: set up an authenticator app), open **Admin console**, paste the user id, choose **Hostel A**, click **Grant access**.
+3. **Student:** the QR code refreshes itself every minute. Copy the **QR text** under it.
+4. **Gate** (third window or browser): open http://localhost:4002, sign in as `gate1`, choose **Hostel A**, paste the text, click **Check**: a green **ACCESS GRANTED** appears.
+5. Paste the same text again: red **ACCESS DENIED** (already used).
+6. **Admin console** now lists both scans and the audit events (QR issued, access granted, access denied).
+7. **Wallet:** as the student, top up and pay a service. Reloading and resubmitting the form does not charge twice.
+8. In the admin console, revoke the student's digital ID. The student's page now says the ID was revoked.
+
+### How the audit trail works
+
+Each service writes its audit events into its own outbox table in the same database transaction as the change. A small relay forwards them to RabbitMQ, and the audit service stores them in `audit.audit_log` (keyed by event id, so duplicates are harmless). If RabbitMQ or the audit service is down, events wait in the outbox and are delivered later. The audit log cannot be updated, deleted or truncated through SQL (database triggers).
+
+### Security of the demo pages
+
+The portal keeps your tokens in its server-side session and calls the APIs for you (backend-for-frontend), so tokens never reach the browser. Every form and fetch carries a CSRF token, scripts are served only from the site itself, and each form has a one-time idempotency key.
+
+Tests: `npm test` runs everything (RabbitMQ tests run automatically when RabbitMQ is reachable). `npm run lint` runs the static security scan.
+
 ## Development-only settings (change before any real use)
 
 Default passwords (`admin/admin`, `ChangeMe123!`), the direct password grant, and Keycloak `start-dev` mode.
